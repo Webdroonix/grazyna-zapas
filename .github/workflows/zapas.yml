@@ -20,6 +20,7 @@ jobs:
     timeout-minutes: 355
     env:
       WPIS: ${{ secrets.WPIS }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       ZAPAS: ${{ secrets.ZAPAS }}
       GITHUB_TOKEN: ${{ github.token }}
     steps:
@@ -53,6 +54,14 @@ jobs:
       - name: Przygotowanie
         if: steps.s.outputs.uruchom == 'true'
         run: python start.py przygotuj
+      - name: Tunel do panelu (Cloudflare, tymczasowy adres)
+        if: steps.s.outputs.uruchom == 'true'
+        continue-on-error: true
+        run: |
+          curl -sSL -o cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && chmod +x cloudflared
+          nohup ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8123 > tunel.log 2>&1 &
+          for i in $(seq 1 30); do U=$(grep -oE "https://[a-z0-9-]+\.trycloudflare\.com" tunel.log | head -1); [ -n "$U" ] && break; sleep 2; done
+          echo "Panel: $U"; [ -n "$U" ] && echo "ZAPAS_URL=$U" >> "$GITHUB_ENV"
       - name: Grażyna działa
         if: steps.s.outputs.uruchom == 'true'
         env:

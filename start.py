@@ -74,15 +74,22 @@ async def przygotuj() -> None:
     (ha / "configuration.yaml").write_text(
         "homeassistant:\n  name: Grażyna – zapas\n  time_zone: Europe/Warsaw\n  country: PL\n  language: pl\n"
         "  unit_system: metric\n  latitude: 51.3\n  longitude: 17.7\n  elevation: 150\n"
-        "http:\nlogger:\n  default: warning\n  logs:\n    custom_components.discord_dom: info\n", encoding="utf-8")
+        "http:\n  use_x_forwarded_for: true\n  trusted_proxies:\n    - 127.0.0.1\n    - ::1\nlogger:\n  default: warning\n  logs:\n    custom_components.discord_dom: info\n", encoding="utf-8")
     (ha / ".storage" / "core.config_entries").write_text(json.dumps(
         {"version": 1, "minor_version": 5, "key": "core.config_entries", "data": {"entries": [WPIS]}}), encoding="utf-8")
     (ha / ".storage" / "discord_dom.zapas").write_text(json.dumps(CFG), encoding="utf-8")
+    # onboarding zakończony i brak kont HA -> nikt nie przejmie tej instancji przez publiczny tunel
+    (ha / ".storage" / "onboarding").write_text(json.dumps({"version": 4, "minor_version": 1, "key": "onboarding",
+        "data": {"done": ["user", "core_config", "analytics", "integration"]}}), encoding="utf-8")
     async with aiohttp.ClientSession() as s:
         k = ZP.Kanal(s, TOKEN, CFG["kanal"])
         st = await k.odczyt()
         if st["stan"]:
             dane = await k.pobierz_stan(st["stan"][2], CFG["klucz"])
+            panel = dane.pop("__panel__", None)
+            if panel:
+                (ha / ".storage" / "discord_dom.panel").write_text(json.dumps(panel, ensure_ascii=False), encoding="utf-8")
+                print("Konta panelu: skopiowane")
             (ha / ".storage" / f"discord_dom.{WPIS['entry_id']}").write_text(json.dumps(
                 {"version": 1, "minor_version": 1, "key": f"discord_dom.{WPIS['entry_id']}", "data": dane}, ensure_ascii=False), encoding="utf-8")
             print(f"Dane bota z {time.strftime('%d.%m %H:%M', time.gmtime(st['stan'][0]))} UTC ({st['stan'][1]})")
