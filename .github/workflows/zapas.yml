@@ -59,8 +59,17 @@ jobs:
           if [ "$ZAPAS_TEST" = "1" ]; then
             timeout 600 hass -c ha > ha.log 2>&1 &
             for i in $(seq 1 60); do grep -q "ZAPAS_TEST: integracja wczytana" ha.log && break; sleep 10; done
-            grep -E "discord_dom|ERROR" ha.log | tail -40
+            echo "--- ha.log ---"; tail -80 ha.log; echo "--- home-assistant.log ---"; grep -E "discord_dom|ERROR|Setup" ha/home-assistant.log | tail -60 || true
             grep -q "ZAPAS_TEST: integracja wczytana" ha.log
           else
             hass -c ha
           fi
+      - name: Log HA (artefakt)
+        if: always() && steps.s.outputs.uruchom == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ha-log
+          path: |
+            ha.log
+            ha/home-assistant.log
+          if-no-files-found: ignore
