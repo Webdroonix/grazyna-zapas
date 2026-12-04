@@ -1,0 +1,6 @@
+homeassistant==2026.12.0
+nextcord>=3.1.0
+dave-py>=0.1.2
+yt-dlp>=2026.07.04
+pillow
+cryptography
