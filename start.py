@@ -25,13 +25,44 @@ def wynik(k: str, v: str) -> None:
             f.write(f"{k}={v}\n")
 
 
+async def _stan(s) -> dict:
+    return await ZP.Kanal(s, TOKEN, CFG["kanal"]).odczyt()
+
+
+def _opis(st: dict) -> str:
+    t = time.time()
+    return (f"dom {t - st['dom'][0]:.0f} s temu{' (restart)' if st['restart'] else ''}, "
+            f"kopia {'nie działa' if st['gh'] == 0 else f'{t - st[chr(103) + chr(104)]:.0f} s temu'}")
+
+
 async def sprawdz() -> None:
     async with aiohttp.ClientSession() as s:
-        st = await ZP.Kanal(s, TOKEN, CFG["kanal"]).odczyt()
-    teraz = time.time()
-    dom, gh = teraz - st["dom"][0], teraz - st["gh"]
-    print(f"puls domu: {dom/60:.1f} min temu, puls GitHuba: {'brak' if st['gh'] == 0 else f'{gh/60:.1f} min temu'}")
-    wynik("uruchom", "true" if dom > ZP.MARTWY_PO and (st["gh"] == 0 or gh > ZP.MARTWY_PO) else "false")
+        st = await _stan(s)
+    print(_opis(st))
+    wynik("uruchom", "true" if ZP.dom_milczy(st) else "false")
+
+
+async def czuwaj() -> None:
+    """Czekaj (maks. CZUWANIE_MIN) aż dom zamilknie; potem uruchom = true. Inaczej zleć następną zmianę czuwania."""
+    limit = time.time() + float(os.environ.get("CZUWANIE_MIN", "300")) * 60
+    n = 0
+    async with aiohttp.ClientSession() as s:
+        while time.time() < limit:
+            try:
+                st = await _stan(s)
+                if n % 30 == 0:
+                    print(time.strftime("%H:%M:%S"), _opis(st), flush=True)
+                if ZP.dom_milczy(st):
+                    print(time.strftime("%H:%M:%S"), "DOM MILCZY –", _opis(st), flush=True)
+                    wynik("uruchom", "true")
+                    return
+            except Exception as err:  # noqa: BLE001
+                print("błąd sprawdzania:", err, flush=True)
+            n += 1
+            await asyncio.sleep(20)
+    print("Koniec zmiany czuwania – zlecam następną", flush=True)
+    await ZP._nastepna_zmiana()
+    wynik("uruchom", "false")
 
 
 async def przygotuj() -> None:
@@ -59,4 +90,4 @@ async def przygotuj() -> None:
             print("UWAGA: brak kopii danych – bot wystartuje z pustymi ustawieniami")
 
 
-asyncio.run({"sprawdz": sprawdz, "przygotuj": przygotuj}[sys.argv[1]]())
+asyncio.run({"sprawdz": sprawdz, "czuwaj": czuwaj, "przygotuj": przygotuj}[sys.argv[1]]())

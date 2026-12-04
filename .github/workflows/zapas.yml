@@ -1,7 +1,7 @@
 name: Zapasowa Grażyna
 on:
   schedule:
-    - cron: "*/10 * * * *"   # co 10 min: czy domowe HA daje puls?
+    - cron: "*/30 * * * *"   # zapas: gdyby łańcuch czuwania się przerwał, wznów go
   workflow_dispatch:
     inputs:
       test:
@@ -17,39 +17,39 @@ concurrency:
 jobs:
   zapas:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 355
     env:
       WPIS: ${{ secrets.WPIS }}
       ZAPAS: ${{ secrets.ZAPAS }}
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - name: Kod bota
-        run: git clone -q --depth 1 https://github.com/Webdroonix/ha-discord-dom.git
-      - name: Czy dom milczy?
-        id: s
-        run: |
-          pip install -q aiohttp cryptography
-          if [ "${{ inputs.test }}" = "true" ]; then echo "uruchom=true" >> "$GITHUB_OUTPUT"; else python start.py sprawdz; fi
       - name: Podtrzymanie crona (GitHub wyłącza crony po 60 dniach bez commitów)
-        if: steps.s.outputs.uruchom != 'true'
         run: |
           if [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 3888000 ]; then
             git config user.name "zapas-bot"; git config user.email "zapas-bot@users.noreply.github.com"
             git commit -q --allow-empty -m "Podtrzymanie zapasu"; git push -q
           fi
+      - name: Kod bota
+        run: git clone -q --depth 1 https://github.com/Webdroonix/ha-discord-dom.git
       - uses: actions/setup-python@v5
-        if: steps.s.outputs.uruchom == 'true'
         with:
           python-version: "3.14"
           cache: pip
           cache-dependency-path: wymagania.txt
-      - name: Instalacja Home Assistanta
-        if: steps.s.outputs.uruchom == 'true'
+      - name: Instalacja Home Assistanta (z góry, żeby przejęcie trwało sekundy)
         run: |
           sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg libturbojpeg0 >/dev/null
           python -m venv .venv
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-          .venv/bin/pip install -q -r wymagania.txt
+          .venv/bin/pip install -q -r wymagania.txt aiohttp
+      - name: Czuwanie – czekam, aż dom zamilknie
+        id: s
+        run: |
+          if [ "${{ inputs.test }}" = "true" ]; then echo "uruchom=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          python start.py czuwaj
+          # ile minut zostało na pracę kopii w tym przebiegu (limit joba 355 min)
+          echo "ZAPAS_LIMIT_MIN=$(( 340 - ( $(date +%s) - $(date -d '${{ github.run_started_at }}' +%s 2>/dev/null || date +%s) ) / 60 ))" >> "$GITHUB_ENV"
       - name: Przygotowanie
         if: steps.s.outputs.uruchom == 'true'
         run: python start.py przygotuj
@@ -58,15 +58,15 @@ jobs:
         env:
           DISCORD_DOM_TRYB: zapas
           ZAPAS_TEST: ${{ inputs.test && '1' || '0' }}
-          GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [ "$ZAPAS_TEST" = "1" ]; then
             timeout 600 hass -c ha > ha.log 2>&1 &
             P=$!
             for i in $(seq 1 60); do grep -q "ZAPAS_TEST: integracja wczytana" ha.log && break; kill -0 $P 2>/dev/null || break; sleep 10; done
-            echo "--- ha.log ---"; tail -80 ha.log; echo "--- home-assistant.log ---"; grep -E "discord_dom|ERROR|Setup" ha/home-assistant.log | tail -60 || true
+            echo "--- ha.log ---"; tail -80 ha.log
             grep -q "ZAPAS_TEST: integracja wczytana" ha.log
           else
+            echo "Limit pracy w tym przebiegu: ${ZAPAS_LIMIT_MIN:-320} min"
             hass -c ha
           fi
       - name: Log HA (artefakt)
