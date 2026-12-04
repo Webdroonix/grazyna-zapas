@@ -79,7 +79,11 @@ jobs:
             grep -q "ZAPAS_TEST: integracja wczytana" ha.log
           else
             echo "Limit pracy w tym przebiegu: ${ZAPAS_LIMIT_MIN:-320} min"
-            hass -c ha
+            while true; do
+              set +e; hass -c ha; KOD=$?; set -e
+              [ "$KOD" = "100" ] || exit $KOD   # 100 = HA prosi o restart -> uruchom ponownie zamiast kończyć kopię
+              echo "HA poprosił o restart – uruchamiam ponownie"
+            done
           fi
       - name: Log HA (artefakt)
         if: always() && steps.s.outputs.uruchom == 'true'

@@ -74,10 +74,17 @@ async def przygotuj() -> None:
     (ha / "configuration.yaml").write_text(
         "homeassistant:\n  name: Grażyna – zapas\n  time_zone: Europe/Warsaw\n  country: PL\n  language: pl\n"
         "  unit_system: metric\n  latitude: 51.3\n  longitude: 17.7\n  elevation: 150\n"
-        "http:\n  use_x_forwarded_for: true\n  trusted_proxies:\n    - 127.0.0.1\n    - ::1\nlogger:\n  default: warning\n  logs:\n    custom_components.discord_dom: info\n", encoding="utf-8")
+        "logger:\n  default: warning\n  logs:\n    custom_components.discord_dom: info\n", encoding="utf-8")
     (ha / ".storage" / "core.config_entries").write_text(json.dumps(
         {"version": 1, "minor_version": 5, "key": "core.config_entries", "data": {"entries": [WPIS]}}), encoding="utf-8")
     (ha / ".storage" / "discord_dom.zapas").write_text(json.dumps(CFG), encoding="utf-8")
+    # HTTP od razu jako „stable” (HA 2026.12 cofa niezatwierdzone zmiany z YAML po 5 min i restartuje = koniec kopii)
+    (ha / ".storage" / "http").write_text(json.dumps({"version": 3, "minor_version": 2, "key": "http", "data": {
+        "stable": {"server_port": 8123, "ssl_profile": "modern_v6", "cors_allowed_origins": [], "use_x_frame_options": True,
+                   "ip_ban_enabled": True, "login_attempts_threshold": 5, "use_x_forwarded_for": True,
+                   "trusted_proxies": ["127.0.0.1", "::1"], "created_at": "2026-12-04T00:00:00+00:00",
+                   "error": None, "error_message": None, "ssl_peer_certificate_remote": False},
+        "pending": None, "yaml_migration_done": True}}), encoding="utf-8")
     # onboarding zakończony i brak kont HA -> nikt nie przejmie tej instancji przez publiczny tunel
     (ha / ".storage" / "onboarding").write_text(json.dumps({"version": 4, "minor_version": 1, "key": "onboarding",
         "data": {"done": ["user", "core_config", "analytics", "integration"]}}), encoding="utf-8")
