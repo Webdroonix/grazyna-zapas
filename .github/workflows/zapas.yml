@@ -24,6 +24,8 @@ jobs:
       ZAPAS: ${{ secrets.ZAPAS }}
       GITHUB_TOKEN: ${{ github.token }}
     steps:
+      - name: Start
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - name: Podtrzymanie crona (GitHub wyłącza crony po 60 dniach bez commitów)
         run: |
@@ -50,7 +52,7 @@ jobs:
           if [ "${{ inputs.test }}" = "true" ]; then echo "uruchom=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           python start.py czuwaj
           # ile minut zostało na pracę kopii w tym przebiegu (limit joba 355 min)
-          echo "ZAPAS_LIMIT_MIN=$(( 340 - ( $(date +%s) - $(date -d '${{ github.run_started_at }}' +%s 2>/dev/null || date +%s) ) / 60 ))" >> "$GITHUB_ENV"
+          echo "ZAPAS_LIMIT_MIN=$(( 340 - ( $(date +%s) - JOB_START ) / 60 ))" >> "$GITHUB_ENV"
       - name: Przygotowanie
         if: steps.s.outputs.uruchom == 'true'
         run: python start.py przygotuj
@@ -60,8 +62,9 @@ jobs:
         run: |
           curl -sSL -o cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && chmod +x cloudflared
           nohup ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8123 > tunel.log 2>&1 &
-          for i in $(seq 1 30); do U=$(grep -oE "https://[a-z0-9-]+\.trycloudflare\.com" tunel.log | head -1); [ -n "$U" ] && break; sleep 2; done
-          echo "Panel: $U"; [ -n "$U" ] && echo "ZAPAS_URL=$U" >> "$GITHUB_ENV"
+          for i in $(seq 1 45); do U=$(grep -oE "https://[a-z0-9-]+\.trycloudflare\.com" tunel.log | head -1); [ -n "$U" ] && break; sleep 2; done
+          echo "Panel: ${U:-BRAK}"; tail -15 tunel.log
+          if [ -n "$U" ]; then echo "ZAPAS_URL=$U" >> "$GITHUB_ENV"; fi
       - name: Grażyna działa
         if: steps.s.outputs.uruchom == 'true'
         env:
