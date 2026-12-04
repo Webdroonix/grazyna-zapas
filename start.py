@@ -49,6 +49,8 @@ async def czuwaj() -> None:
     async with aiohttp.ClientSession() as s:
         while time.time() < limit:
             try:
+                if n % 3 == 0:  # co minutę: „czuwam” – dom wznowi czuwanie, gdyby ten puls zniknął
+                    await ZP.Kanal(s, TOKEN, CFG["kanal"]).puls(ZP.CZUWAM, f"{time.time():.0f}")
                 st = await _stan(s)
                 if n % 30 == 0:
                     print(time.strftime("%H:%M:%S"), _opis(st), flush=True)
