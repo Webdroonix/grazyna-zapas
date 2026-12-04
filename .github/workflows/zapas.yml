@@ -46,6 +46,7 @@ jobs:
       - name: Instalacja Home Assistanta
         if: steps.s.outputs.uruchom == 'true'
         run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg libturbojpeg0 >/dev/null
           python -m venv .venv
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
           .venv/bin/pip install -q -r wymagania.txt
