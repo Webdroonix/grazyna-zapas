@@ -45,7 +45,10 @@ jobs:
           cache-dependency-path: wymagania.txt
       - name: Instalacja Home Assistanta
         if: steps.s.outputs.uruchom == 'true'
-        run: pip install -q -r wymagania.txt
+        run: |
+          python -m venv .venv
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+          .venv/bin/pip install -q -r wymagania.txt
       - name: Przygotowanie
         if: steps.s.outputs.uruchom == 'true'
         run: python start.py przygotuj
@@ -58,7 +61,8 @@ jobs:
         run: |
           if [ "$ZAPAS_TEST" = "1" ]; then
             timeout 600 hass -c ha > ha.log 2>&1 &
-            for i in $(seq 1 60); do grep -q "ZAPAS_TEST: integracja wczytana" ha.log && break; sleep 10; done
+            P=$!
+            for i in $(seq 1 60); do grep -q "ZAPAS_TEST: integracja wczytana" ha.log && break; kill -0 $P 2>/dev/null || break; sleep 10; done
             echo "--- ha.log ---"; tail -80 ha.log; echo "--- home-assistant.log ---"; grep -E "discord_dom|ERROR|Setup" ha/home-assistant.log | tail -60 || true
             grep -q "ZAPAS_TEST: integracja wczytana" ha.log
           else

@@ -2,3 +2,4 @@ __pycache__/
 ha/
 ha-discord-dom/
 ha.log
+.venv/
