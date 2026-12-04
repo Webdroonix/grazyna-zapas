@@ -26,7 +26,7 @@ jobs:
     steps:
       - name: Start
         run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Podtrzymanie crona (GitHub wyłącza crony po 60 dniach bez commitów)
         run: |
           if [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 3888000 ]; then
@@ -35,7 +35,7 @@ jobs:
           fi
       - name: Kod bota
         run: git clone -q --depth 1 https://github.com/Webdroonix/ha-discord-dom.git
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
           cache: pip
@@ -87,7 +87,7 @@ jobs:
           fi
       - name: Log HA (artefakt)
         if: always() && steps.s.outputs.uruchom == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: ha-log
           path: |
