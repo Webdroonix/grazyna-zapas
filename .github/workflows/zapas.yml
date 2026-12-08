@@ -62,7 +62,7 @@ jobs:
         run: |
           curl -sSL -o cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && chmod +x cloudflared
           nohup ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8123 > tunel.log 2>&1 &
-          for i in $(seq 1 45); do U=$(grep -oE "https://[a-z0-9-]+\.trycloudflare\.com" tunel.log | head -1); [ -n "$U" ] && break; sleep 2; done
+          for i in $(seq 1 10); do U=$(grep -oE "https://[a-z0-9-]+\.trycloudflare\.com" tunel.log | head -1); [ -n "$U" ] && break; sleep 2; done
           echo "Panel: ${U:-BRAK}"; tail -15 tunel.log
           if [ -n "$U" ]; then echo "ZAPAS_URL=$U" >> "$GITHUB_ENV"; fi
       - name: Grażyna działa
